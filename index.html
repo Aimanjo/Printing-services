@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Print Service - Order</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root {
+    --navy: #0d1b4b;
+    --blue: #1a3a8f;
+    --gold: #f5c518;
+    --pink: #e91e8c;
+    --white: #ffffff;
+    --gray: #6b7a99;
+    --success: #00c853;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Poppins', sans-serif;
+    background: var(--navy);
+    min-height: 100vh;
+    padding: 0 0 40px 0;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    top: -100px; left: -100px;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(245,197,24,0.15), transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -100px; right: -100px;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(233,30,140,0.12), transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* HEADER */
+  .header {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
+    padding: 28px 20px 24px;
+    text-align: center;
+    border-bottom: 3px solid var(--gold);
+    position: relative; z-index: 1;
+  }
+  .header-badge {
+    display: inline-block;
+    background: var(--gold); color: var(--navy);
+    font-family: 'Nunito', sans-serif; font-weight: 900;
+    font-size: 11px; letter-spacing: 2px;
+    padding: 4px 14px; border-radius: 20px;
+    margin-bottom: 10px; text-transform: uppercase;
+  }
+  .header h1 { font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 32px; color: var(--white); line-height: 1; }
+  .header h1 span { color: var(--gold); }
+  .header p { color: rgba(255,255,255,0.6); font-size: 13px; margin-top: 6px; }
+
+  /* STEPS */
+  .steps {
+    display: flex; justify-content: center;
+    padding: 14px 20px;
+    background: rgba(0,0,0,0.2);
+    position: relative; z-index: 1;
+  }
+  .step { display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; }
+  .step::after {
+    content: ''; position: absolute;
+    top: 14px; left: 58%; width: 84%; height: 2px;
+    background: rgba(255,255,255,0.1);
+  }
+  .step:last-child::after { display: none; }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    border: 2px solid rgba(255,255,255,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 12px;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 4px; position: relative; z-index: 1;
+    transition: all 0.3s;
+  }
+  .step.active .step-num { background: var(--gold); border-color: var(--gold); color: var(--navy); }
+  .step.done .step-num { background: var(--success); border-color: var(--success); color: white; }
+  .step-text { font-size: 9px; color: rgba(255,255,255,0.3); text-align: center; font-weight: 600; text-transform: uppercase; }
+  .step.active .step-text { color: var(--gold); }
+  .step.done .step-text { color: var(--success); }
+
+  /* CONTAINER */
+  .container { max-width: 480px; margin: 0 auto; padding: 20px 16px; position: relative; z-index: 1; }
+
+  .section-label {
+    font-family: 'Nunito', sans-serif; font-weight: 800;
+    font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: rgba(245,197,24,0.3); }
+
+  /* UPLOAD ZONE */
+  .upload-zone {
+    border: 2px dashed rgba(245,197,24,0.4);
+    border-radius: 16px; padding: 32px 20px;
+    text-align: center; cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(245,197,24,0.04);
+    margin-bottom: 24px; position: relative;
+  }
+  .upload-zone.dragover { border-color: var(--gold); background: rgba(245,197,24,0.1); }
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0;
+    cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon { font-size: 40px; margin-bottom: 10px; }
+  .upload-title { font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 16px; color: var(--white); margin-bottom: 4px; }
+  .upload-sub { font-size: 12px; color: var(--gray); }
+  .upload-formats { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .fmt-badge {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px; padding: 3px 10px; font-size: 11px;
+    color: rgba(255,255,255,0.5); font-weight: 600;
+  }
+
+  /* DETECTING BAR */
+  .detecting-bar {
+    background: rgba(245,197,24,0.1); border: 1px solid rgba(245,197,24,0.2);
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;
+    font-size: 12px; color: var(--gold);
+    display: none; align-items: center; gap: 8px;
+  }
+  .detecting-bar.show { display: flex; }
+  .spin { animation: spin 1s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* FILE PREVIEW */
+  .file-preview {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
+    display: none; align-items: center; gap: 12px;
+  }
+  .file-preview.show { display: flex; }
+  .file-thumb {
+    width: 48px; height: 48px; border-radius: 10px;
+    background: rgba(245,197,24,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; flex-shrink: 0;
+  }
+  .file-info { flex: 1; min-width: 0; }
+  .file-name { font-weight: 700; font-size: 13px; color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-meta { font-size: 11px; color: var(--gray); margin-top: 2px; }
+  .file-pages {
+    font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 13px;
+    color: var(--gold); background: rgba(245,197,24,0.15);
+    border-radius: 8px; padding: 4px 10px; flex-shrink: 0;
+  }
+  .remove-file {
+    background: rgba(255,255,255,0.08); border: none;
+    color: rgba(255,255,255,0.4); width: 28px; height: 28px;
+    border-radius: 50%; cursor: pointer; font-size: 14px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* IMAGE PREVIEW */
+  .img-preview-wrap { margin-bottom: 16px; display: none; }
+  .img-preview-wrap.show { display: block; }
+  .img-preview { width: 100%; max-height: 180px; object-fit: contain; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); }
+
+  /* NOTES */
+  .info-note {
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;
+    font-size: 12px; line-height: 1.5; display: none;
+  }
+  .info-note.show { display: block; }
+  .info-note.blue { background: rgba(79,195,247,0.08); border: 1px solid rgba(79,195,247,0.2); color: #4fc3f7; }
+
+  /* PRINT TYPE */
+  .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+  .type-card {
+    background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.1);
+    border-radius: 14px; padding: 14px 12px; cursor: pointer;
+    transition: all 0.2s ease; text-align: center; position: relative; overflow: hidden;
+  }
+  .type-card:active { transform: scale(0.97); }
+  .type-card.selected { border-color: var(--gold); background: rgba(245,197,24,0.1); }
+  .type-card.selected.color-type { border-color: #4fc3f7; background: rgba(79,195,247,0.1); }
+  .type-card.selected.borderless-type { border-color: var(--pink); background: rgba(233,30,140,0.1); }
+  .type-icon { font-size: 28px; margin-bottom: 6px; display: block; }
+  .type-name { font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 13px; color: var(--white); line-height: 1.2; }
+  .type-sub { font-size: 10px; color: var(--gray); margin-top: 2px; }
+  .type-price { margin-top: 8px; font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 18px; color: var(--gold); }
+  .type-card.selected.color-type .type-price { color: #4fc3f7; }
+  .type-card.selected.borderless-type .type-price { color: var(--pink); }
+  .check-badge {
+    position: absolute; top: 8px; right: 8px;
+    width: 20px; height: 20px; background: var(--gold);
+    border-radius: 50%; display: none;
+    align-items: center; justify-content: center; font-size: 11px;
+  }
+  .type-card.selected .check-badge { display: flex; }
+
+  /* QTY */
+  .qty-section {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px; padding: 20px; margin-bottom: 24px;
+  }
+  .qty-label { font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 14px; }
+  .qty-control {
+    display: flex; align-items: center;
+    background: rgba(0,0,0,0.3); border-radius: 14px;
+    overflow: hidden; border: 1px solid rgba(255,255,255,0.1);
+  }
+  .qty-btn {
+    width: 56px; height: 56px; background: none; border: none;
+    color: var(--white); font-size: 24px; cursor: pointer;
+    font-family: 'Nunito', sans-serif; font-weight: 700;
+    transition: background 0.15s; flex-shrink: 0;
+  }
+  .qty-btn:active { background: rgba(255,255,255,0.1); }
+  .qty-input {
+    flex: 1; background: none; border: none; text-align: center;
+    color: var(--white); font-family: 'Nunito', sans-serif;
+    font-weight: 900; font-size: 28px; outline: none; width: 100%;
+  }
+  .qty-input::-webkit-inner-spin-button, .qty-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .qty-auto-note { margin-top: 10px; font-size: 11px; color: var(--success); display: none; }
+  .qty-auto-note.show { display: block; }
+  .qty-presets { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .preset-btn {
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px; color: rgba(255,255,255,0.7); font-size: 12px;
+    font-family: 'Poppins', sans-serif; padding: 5px 12px; cursor: pointer; transition: all 0.15s;
+  }
+  .preset-btn:active { background: rgba(245,197,24,0.2); border-color: var(--gold); color: var(--gold); }
+
+  /* SUMMARY */
+  .summary-box {
+    background: linear-gradient(135deg, rgba(26,58,143,0.5), rgba(13,27,75,0.8));
+    border: 1px solid rgba(245,197,24,0.3); border-radius: 16px;
+    padding: 20px; margin-bottom: 24px;
+  }
+  .summary-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 0; font-size: 13px; color: rgba(255,255,255,0.6);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .summary-row:last-of-type { border-bottom: none; }
+  .summary-row span:last-child { color: var(--white); font-weight: 600; text-align: right; max-width: 60%; }
+  .total-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 14px; padding-top: 14px;
+    border-top: 2px solid rgba(245,197,24,0.4);
+  }
+  .total-label { font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 15px; color: var(--white); }
+  .total-amount { font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 36px; color: var(--gold); line-height: 1; transition: all 0.2s; }
+  .empty-state { text-align: center; color: rgba(255,255,255,0.3); font-size: 13px; padding: 10px 0; }
+
+  /* REMINDER */
+  .file-reminder {
+    background: rgba(37,211,102,0.08); border: 1px solid rgba(37,211,102,0.2);
+    border-radius: 12px; padding: 12px 16px; margin-bottom: 16px;
+    font-size: 12px; color: rgba(37,211,102,0.9); line-height: 1.6; display: none;
+  }
+  .file-reminder.show { display: block; }
+  .file-reminder strong { display: block; margin-bottom: 4px; font-size: 13px; }
+
+  /* WA BUTTON */
+  .wa-btn {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    background: linear-gradient(135deg, #25d366, #128c7e);
+    color: white; border: none; border-radius: 16px; padding: 18px 24px;
+    width: 100%; font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 18px;
+    cursor: pointer; transition: all 0.2s ease;
+    box-shadow: 0 8px 24px rgba(37,211,102,0.35);
+    text-decoration: none; margin-bottom: 12px;
+  }
+  .wa-btn:active { transform: scale(0.98); box-shadow: 0 4px 12px rgba(37,211,102,0.25); }
+  .wa-btn.disabled { background: linear-gradient(135deg, #444, #333); box-shadow: none; cursor: not-allowed; opacity: 0.5; }
+  .wa-icon {
+    width: 28px; height: 28px; background: white; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .wa-icon svg { width: 18px; height: 18px; }
+  .note { text-align: center; font-size: 11px; color: rgba(255,255,255,0.35); line-height: 1.6; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .container > * { animation: fadeIn 0.4s ease both; }
+
+  /* MODAL OVERLAY */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    background: #0f2060;
+    border: 1px solid rgba(245,197,24,0.3);
+    border-radius: 24px 24px 0 0;
+    padding: 28px 20px 36px;
+    width: 100%;
+    max-width: 480px;
+    animation: slideUp 0.3s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+  .modal-handle {
+    width: 40px; height: 4px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 2px;
+    margin: 0 auto 20px;
+  }
+
+  .modal-title {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 900; font-size: 20px;
+    color: var(--white); text-align: center;
+    margin-bottom: 6px;
+  }
+  .modal-sub {
+    font-size: 12px; color: rgba(255,255,255,0.5);
+    text-align: center; margin-bottom: 24px;
+  }
+
+  .instruction-steps { display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; }
+
+  .inst-step {
+    display: flex; align-items: flex-start; gap: 14px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 14px; padding: 14px;
+  }
+  .inst-num {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--gold); color: var(--navy);
+    font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .inst-text { flex: 1; }
+  .inst-title {
+    font-family: 'Nunito', sans-serif; font-weight: 800;
+    font-size: 14px; color: var(--white); margin-bottom: 2px;
+  }
+  .inst-desc { font-size: 12px; color: rgba(255,255,255,0.5); line-height: 1.4; }
+  .inst-img { font-size: 22px; }
+
+  .modal-wa-btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    background: linear-gradient(135deg, #25d366, #128c7e);
+    color: white; border: none; border-radius: 14px;
+    padding: 16px; width: 100%;
+    font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 16px;
+    cursor: pointer; margin-bottom: 10px;
+    box-shadow: 0 6px 20px rgba(37,211,102,0.3);
+  }
+  .modal-wa-btn:active { transform: scale(0.98); }
+
+  .modal-cancel {
+    display: block; text-align: center;
+    background: none; border: none;
+    color: rgba(255,255,255,0.35); font-size: 13px;
+    cursor: pointer; padding: 8px; width: 100%;
+  }
+
+  /* File name highlight in modal */
+  .modal-file-chip {
+    background: rgba(245,197,24,0.15);
+    border: 1px solid rgba(245,197,24,0.3);
+    border-radius: 8px; padding: 8px 12px;
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--gold);
+    font-weight: 600;
+  }
+  .modal-file-chip span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-badge">🖨️ Print Service</div>
+  <h1>Order <span>Print</span> Online</h1>
+  <p>Upload fail → Pilih jenis → Hantar WhatsApp</p>
+</div>
+
+<div class="steps">
+  <div class="step active" id="step1"><div class="step-num">1</div><div class="step-text">Upload</div></div>
+  <div class="step" id="step2"><div class="step-num">2</div><div class="step-text">Jenis Print</div></div>
+  <div class="step" id="step3"><div class="step-num">3</div><div class="step-text">Sahkan</div></div>
+</div>
+
+<div class="container">
+
+  <!-- STEP 1: Upload -->
+  <div class="section-label">1. Upload Fail Anda</div>
+
+  <div class="upload-zone" id="uploadZone"
+       ondragover="event.preventDefault(); this.classList.add('dragover')"
+       ondragleave="this.classList.remove('dragover')"
+       ondrop="handleDrop(event)">
+    <input type="file" id="fileInput" accept=".pdf,image/*" onchange="handleFile(this.files[0])">
+    <div class="upload-icon">📁</div>
+    <div class="upload-title">Tekan untuk upload fail</div>
+    <div class="upload-sub">atau seret & lepas fail ke sini</div>
+    <div class="upload-formats">
+      <span class="fmt-badge">PDF</span>
+      <span class="fmt-badge">JPG</span>
+      <span class="fmt-badge">PNG</span>
+      <span class="fmt-badge">JPEG</span>
+      <span class="fmt-badge">WEBP</span>
+    </div>
+  </div>
+
+  <div class="detecting-bar" id="detectingBar">
+    <span class="spin">⏳</span>
+    <span>Sedang kira bilangan muka surat PDF...</span>
+  </div>
+
+  <div class="file-preview" id="filePreview">
+    <div class="file-thumb" id="fileThumb">📄</div>
+    <div class="file-info">
+      <div class="file-name" id="fileName">-</div>
+      <div class="file-meta" id="fileMeta">-</div>
+    </div>
+    <div class="file-pages" id="filePages">-</div>
+    <button class="remove-file" onclick="removeFile()">✕</button>
+  </div>
+
+  <div class="img-preview-wrap" id="imgPreviewWrap">
+    <img id="imgPreview" class="img-preview" src="" alt="Preview">
+  </div>
+
+  <div class="info-note blue" id="imgNote">
+    ℹ️ Fail imej = <strong>1 muka surat</strong>. Nak lebih salinan? Tukar bilangan di bawah.
+  </div>
+
+  <!-- STEP 2: Jenis Print -->
+  <div class="section-label">2. Jenis Print</div>
+
+  <div class="type-grid">
+    <div class="type-card" data-type="bw" data-price="0.30" onclick="selectType(this)">
+      <div class="check-badge">✓</div>
+      <span class="type-icon">📄</span>
+      <div class="type-name">B&W</div>
+      <div class="type-sub">Per Page</div>
+      <div class="type-price">30 sen</div>
+    </div>
+    <div class="type-card" data-type="bw2" data-price="0.50" onclick="selectType(this)">
+      <div class="check-badge">✓</div>
+      <span class="type-icon">📋</span>
+      <div class="type-name">B&W</div>
+      <div class="type-sub">Depan Belakang</div>
+      <div class="type-price">50 sen</div>
+    </div>
+    <div class="type-card color-type" data-type="color" data-price="0.50" onclick="selectType(this)">
+      <div class="check-badge">✓</div>
+      <span class="type-icon">🎨</span>
+      <div class="type-name">Color</div>
+      <div class="type-sub">Per Page</div>
+      <div class="type-price">50 sen</div>
+    </div>
+    <div class="type-card color-type" data-type="color2" data-price="0.80" onclick="selectType(this)">
+      <div class="check-badge">✓</div>
+      <span class="type-icon">🖼️</span>
+      <div class="type-name">Color</div>
+      <div class="type-sub">Depan Belakang</div>
+      <div class="type-price">80 sen</div>
+    </div>
+    <div class="type-card borderless-type" data-type="borderless" data-price="1.00" onclick="selectType(this)" style="grid-column:1/-1;">
+      <div class="check-badge">✓</div>
+      <span class="type-icon">🏞️</span>
+      <div class="type-name">Borderless Color</div>
+      <div class="type-sub">Per Page</div>
+      <div class="type-price">RM 1.00</div>
+    </div>
+  </div>
+
+  <!-- STEP 3: Bilangan -->
+  <div class="section-label">3. Bilangan Muka Surat</div>
+
+  <div class="qty-section">
+    <div class="qty-label">Berapa muka surat nak print?</div>
+    <div class="qty-control">
+      <button class="qty-btn" onclick="changeQty(-1)">−</button>
+      <input class="qty-input" type="number" id="qtyInput" value="1" min="1" max="999" oninput="updateSummary()">
+      <button class="qty-btn" onclick="changeQty(1)">+</button>
+    </div>
+    <div class="qty-auto-note" id="qtyAutoNote">✅ Auto dikira dari PDF anda</div>
+    <div class="qty-presets">
+      <button class="preset-btn" onclick="setQty(1)">1</button>
+      <button class="preset-btn" onclick="setQty(5)">5</button>
+      <button class="preset-btn" onclick="setQty(10)">10</button>
+      <button class="preset-btn" onclick="setQty(20)">20</button>
+      <button class="preset-btn" onclick="setQty(50)">50</button>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="section-label">Ringkasan Order</div>
+
+  <div class="summary-box">
+    <div id="summaryContent">
+      <div class="empty-state">Upload fail & pilih jenis print dahulu ☝️</div>
+    </div>
+    <div class="total-row">
+      <div class="total-label">JUMLAH</div>
+      <div class="total-amount" id="totalAmount">RM 0.00</div>
+    </div>
+  </div>
+
+  <div class="file-reminder" id="fileReminder">
+    <strong>📎 Penting! Hantar fail anda dalam WhatsApp</strong>
+    Selepas tekan butang di bawah, WhatsApp akan terbuka. Sila hantar fail (PDF/gambar) dalam chat yang sama supaya kami boleh print.
+  </div>
+
+  <a id="waBtn" class="wa-btn disabled" onclick="sendWhatsApp(event)">
+    <div class="wa-icon">
+      <svg viewBox="0 0 24 24" fill="#25d366" xmlns="http://www.w3.org/2000/svg">
+        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+      </svg>
+    </div>
+    Hantar Order via WhatsApp
+  </a>
+
+  <div class="note">
+    Order dihantar ke WhatsApp kedai · 📞 0136630886<br>
+    Bayaran via TNG eWallet · Hantar fail dalam chat selepas order
+  </div>
+
+</div>
+
+<!-- MODAL ARAHAN -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal" id="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📱 Cara Hantar Fail</div>
+    <div class="modal-sub">Ikut 3 langkah mudah ini</div>
+
+    <div class="modal-file-chip" id="modalFileChip">
+      📎 <span id="modalFileName">fail anda</span>
+    </div>
+
+    <div class="instruction-steps">
+      <div class="inst-step">
+        <div class="inst-num">1</div>
+        <div class="inst-text">
+          <div class="inst-title">WhatsApp akan terbuka</div>
+          <div class="inst-desc">Mesej order sudah diisi automatik. Tekan <strong style="color:white">Send (✈️)</strong> untuk hantar mesej order.</div>
+        </div>
+        <div class="inst-img">✈️</div>
+      </div>
+      <div class="inst-step">
+        <div class="inst-num">2</div>
+        <div class="inst-text">
+          <div class="inst-title">Tekan ikon 📎 Attach</div>
+          <div class="inst-desc">Dalam chat yang sama, tekan butang <strong style="color:white">klip/attach</strong> di sebelah kotak teks.</div>
+        </div>
+        <div class="inst-img">📎</div>
+      </div>
+      <div class="inst-step">
+        <div class="inst-num">3</div>
+        <div class="inst-text">
+          <div class="inst-title">Pilih & hantar fail</div>
+          <div class="inst-desc">Pilih fail <strong style="color:var(--gold)" id="modalFileNameInStep">anda</strong> dari storage phone → Send. Siap! ✅</div>
+        </div>
+        <div class="inst-img">✅</div>
+      </div>
+    </div>
+
+    <button class="modal-wa-btn" onclick="proceedToWhatsApp()">
+      <div class="wa-icon" style="background:white;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="#25d366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      </div>
+      Faham! Buka WhatsApp Sekarang
+    </button>
+    <button class="modal-cancel" onclick="closeModal()">Kembali</button>
+  </div>
+</div>
+
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  const PHONE = '60136630886';
+  let selectedCard = null;
+  let selectedPrice = 0;
+  let selectedName = '';
+  let uploadedFile = null;
+  let detectedPages = 0;
+  let isImage = false;
+
+  const typeNames = {
+    bw: 'Black & White (Per Page)',
+    bw2: 'Black & White (Depan Belakang)',
+    color: 'Color (Per Page)',
+    color2: 'Color (Depan Belakang)',
+    borderless: 'Borderless Color (Per Page)'
+  };
+
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('uploadZone').classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    uploadedFile = file;
+    isImage = file.type.startsWith('image/');
+    const ext = file.name.split('.').pop().toUpperCase();
+    const size = (file.size / 1024).toFixed(0) + ' KB';
+
+    document.getElementById('fileName').textContent = file.name;
+    document.getElementById('fileMeta').textContent = ext + ' · ' + size;
+    document.getElementById('fileThumb').textContent = isImage ? '🖼️' : '📄';
+    document.getElementById('filePreview').classList.add('show');
+    document.getElementById('uploadZone').style.display = 'none';
+
+    if (isImage) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById('imgPreview').src = e.target.result;
+        document.getElementById('imgPreviewWrap').classList.add('show');
+      };
+      reader.readAsDataURL(file);
+      detectedPages = 1;
+      document.getElementById('filePages').textContent = '1 muka';
+      document.getElementById('imgNote').classList.add('show');
+      document.getElementById('qtyInput').value = 1;
+      document.getElementById('qtyAutoNote').classList.remove('show');
+      updateSteps(1);
+      updateSummary();
+      return;
+    }
+
+    // PDF
+    if (file.type === 'application/pdf' || ext === 'PDF') {
+      document.getElementById('detectingBar').classList.add('show');
+      document.getElementById('filePages').textContent = '...';
+      try {
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        detectedPages = pdf.numPages;
+        document.getElementById('filePages').textContent = detectedPages + ' muka';
+        document.getElementById('detectingBar').classList.remove('show');
+        document.getElementById('qtyInput').value = detectedPages;
+        document.getElementById('qtyAutoNote').classList.add('show');
+        updateSteps(1);
+        updateSummary();
+      } catch(err) {
+        document.getElementById('detectingBar').classList.remove('show');
+        document.getElementById('filePages').textContent = '? muka';
+        detectedPages = 1;
+        updateSummary();
+      }
+    }
+  }
+
+  function removeFile() {
+    uploadedFile = null; detectedPages = 0; isImage = false;
+    document.getElementById('filePreview').classList.remove('show');
+    document.getElementById('imgPreviewWrap').classList.remove('show');
+    document.getElementById('imgNote').classList.remove('show');
+    document.getElementById('qtyAutoNote').classList.remove('show');
+    document.getElementById('uploadZone').style.display = '';
+    document.getElementById('fileInput').value = '';
+    document.getElementById('qtyInput').value = 1;
+    updateSteps(0);
+    updateSummary();
+  }
+
+  function selectType(card) {
+    document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+    selectedCard = card;
+    selectedPrice = parseFloat(card.dataset.price);
+    selectedName = typeNames[card.dataset.type];
+    if (uploadedFile && selectedCard) updateSteps(2);
+    else updateSteps(1);
+    updateSummary();
+  }
+
+  function changeQty(delta) {
+    const input = document.getElementById('qtyInput');
+    let val = parseInt(input.value) || 1;
+    val = Math.max(1, Math.min(999, val + delta));
+    input.value = val;
+    document.getElementById('qtyAutoNote').classList.remove('show');
+    updateSummary();
+  }
+
+  function setQty(n) {
+    document.getElementById('qtyInput').value = n;
+    document.getElementById('qtyAutoNote').classList.remove('show');
+    updateSummary();
+  }
+
+  function updateSteps(level) {
+    ['step1','step2','step3'].forEach(id => document.getElementById(id).className = 'step');
+    if (level === 0) document.getElementById('step1').classList.add('active');
+    else if (level === 1) { document.getElementById('step1').classList.add('done'); document.getElementById('step2').classList.add('active'); }
+    else if (level === 2) { document.getElementById('step1').classList.add('done'); document.getElementById('step2').classList.add('done'); document.getElementById('step3').classList.add('active'); }
+    else { ['step1','step2','step3'].forEach(id => document.getElementById(id).classList.add('done')); }
+  }
+
+  function updateSummary() {
+    const qty = Math.max(1, parseInt(document.getElementById('qtyInput').value) || 1);
+    const totalEl = document.getElementById('totalAmount');
+    const summaryEl = document.getElementById('summaryContent');
+    const btn = document.getElementById('waBtn');
+    const reminder = document.getElementById('fileReminder');
+
+    if (!selectedCard) {
+      summaryEl.innerHTML = '<div class="empty-state">Upload fail & pilih jenis print dahulu ☝️</div>';
+      totalEl.textContent = 'RM 0.00';
+      btn.classList.add('disabled');
+      reminder.classList.remove('show');
+      return;
+    }
+
+    const total = (selectedPrice * qty).toFixed(2);
+    const shortName = uploadedFile ? (uploadedFile.name.length > 22 ? uploadedFile.name.substring(0,22)+'...' : uploadedFile.name) : null;
+
+    summaryEl.innerHTML = `
+      ${uploadedFile ? '<div class="summary-row"><span>Fail</span><span>📎 ' + shortName + '</span></div>' : ''}
+      <div class="summary-row"><span>Jenis Print</span><span>${selectedName}</span></div>
+      <div class="summary-row"><span>Harga Seunit</span><span>RM ${selectedPrice.toFixed(2)}</span></div>
+      <div class="summary-row"><span>Bilangan</span><span>${qty} muka surat</span></div>
+    `;
+
+    totalEl.textContent = 'RM ' + total;
+    btn.classList.remove('disabled');
+    if (uploadedFile) reminder.classList.add('show');
+    if (uploadedFile && selectedCard) updateSteps(3);
+  }
+
+  let pendingWaUrl = '';
+
+  function sendWhatsApp(e) {
+    const btn = document.getElementById('waBtn');
+    if (btn.classList.contains('disabled')) { e.preventDefault(); return; }
+    const qty = parseInt(document.getElementById('qtyInput').value) || 1;
+    const total = (selectedPrice * qty).toFixed(2);
+    const fileInfo = uploadedFile ? '📎 Fail: ' + uploadedFile.name : '⚠️ Fail belum dihantar';
+
+    const msg =
+`🖨️ *ORDER PRINT SERVICE*
+──────────────────
+${fileInfo}
+📄 Jenis: ${selectedName}
+📋 Bilangan: ${qty} muka surat
+💰 Harga Seunit: RM ${selectedPrice.toFixed(2)}
+💵 *JUMLAH: RM ${total}*
+──────────────────
+Bayaran via TNG eWallet ✅
+_(Fail akan dihantar dalam chat ini)_`;
+
+    pendingWaUrl = 'https://wa.me/' + PHONE + '?text=' + encodeURIComponent(msg);
+
+    // Update modal file name
+    const fname = uploadedFile ? uploadedFile.name : 'fail anda';
+    const shortFname = fname.length > 30 ? fname.substring(0,30)+'...' : fname;
+    document.getElementById('modalFileName').textContent = shortFname;
+    document.getElementById('modalFileNameInStep').textContent = shortFname;
+
+    // Show modal
+    document.getElementById('modalOverlay').classList.add('show');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function proceedToWhatsApp() {
+    closeModal();
+    window.open(pendingWaUrl, '_blank');
+  }
+
+  function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('show');
+    document.body.style.overflow = '';
+  }
+
+  function closeModalOutside(e) {
+    if (e.target === document.getElementById('modalOverlay')) closeModal();
+  }
+
+  updateSummary();
+</script>
+</body>
+</html>
